@@ -144,6 +144,12 @@ td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 #labels{position:fixed;inset:0;pointer-events:none;z-index:4}
 .lbl{position:absolute;transform:translate(-50%,-120%);background:#000c;border:1px solid var(--cy);color:#fff;border-radius:6px;padding:2px 7px;font-size:12px;white-space:nowrap;font-variant-numeric:tabular-nums}
 .lbl.gps{border-color:var(--red)}
+#snap{position:absolute;width:0;height:0;pointer-events:none}
+#snap i{position:absolute;left:-8px;top:-8px;width:16px;height:16px;box-sizing:border-box;border:2.5px solid #facc15;filter:drop-shadow(0 0 1px #000)}
+#snap.edge i{transform:rotate(45deg) scale(.8)}
+#snap.mid i{border:0;background:#facc15;clip-path:polygon(50% 0,100% 100%,0 100%)}
+#snap span{position:absolute;left:13px;top:9px;background:#000c;color:#facc15;border-radius:4px;padding:1px 6px;font-size:12px;white-space:nowrap}
+.snaprow{gap:12px;flex-wrap:wrap}
 #toast{position:fixed;left:50%;top:84px;transform:translateX(-50%);background:#000d;padding:7px 14px;border-radius:8px;z-index:50;font-size:13px}
 
 @media (max-width:700px){

@@ -420,7 +420,7 @@ function castRay(origin, dir) {
     for (const h of ray.intersectObject(cat.pick, false)) {
       if (best && h.distance >= best.distance) break;
       const k = elOf(cat, h.face.a); if (cat.vis[k] !== 1 || !inClip(h.point)) continue;
-      best = { cat, k, point: h.point.clone(), distance: h.distance }; break;
+      best = { cat, k, face: h.face, point: h.point.clone(), distance: h.distance }; break;
     }
   }
   return best;
@@ -428,6 +428,109 @@ function castRay(origin, dir) {
 function pickAt(x, y) {
   ndc.set(x / innerWidth * 2 - 1, -(y / innerHeight) * 2 + 1); ray.setFromCamera(ndc, camera);
   return castRay(ray.ray.origin.clone(), ray.ray.direction.clone());
+}
+
+// ---------------- 鎖點（測量用） ----------------
+// 游標（手指）附近的構件取出「特徵邊」（外框與轉折邊，不含三角網對角線），在螢幕距離內鎖到端點 > 中點 > 邊線。
+const SNAP = { on: true, end: true, mid: true, edge: true };
+try { Object.assign(SNAP, JSON.parse(localStorage.getItem('w3d.snap') || '{}')); } catch { }
+const SNAP_NAME = { end: '端點', mid: '中點', edge: '邊線', face: '面上' };
+const SNAP_MAX = 60000; // 超過這個三角形數的構件（地形）只看射線打到的三角形
+const snapCache = new Map();
+// 三角形索引 → { seg: [ax,ay,az,bx,by,bz,…], pt: [x,y,z,…] }；同一直線上被切成多段的邊會接回一條，中點才正確
+function featureEdges(pos, tri) {
+  const ids = new Map(), P = [], vid = v => {
+    const x = pos[v * 3], y = pos[v * 3 + 1], z = pos[v * 3 + 2], key = Math.round(x * 1000) + ',' + Math.round(y * 1000) + ',' + Math.round(z * 1000);
+    let i = ids.get(key); if (i === undefined) { i = P.length / 3; ids.set(key, i); P.push(x, y, z); } return i;
+  };
+  const E = new Map();
+  for (let i = 0; i < tri.length; i += 3) {
+    const a = vid(tri[i]), b = vid(tri[i + 1]), c = vid(tri[i + 2]); if (a === b || b === c || a === c) continue;
+    const ux = P[b * 3] - P[a * 3], uy = P[b * 3 + 1] - P[a * 3 + 1], uz = P[b * 3 + 2] - P[a * 3 + 2], wx = P[c * 3] - P[a * 3], wy = P[c * 3 + 1] - P[a * 3 + 1], wz = P[c * 3 + 2] - P[a * 3 + 2];
+    let nx = uy * wz - uz * wy, ny = uz * wx - ux * wz, nz = ux * wy - uy * wx; const l = Math.hypot(nx, ny, nz); if (l < 1e-9) continue;
+    nx /= l; ny /= l; nz /= l;
+    for (const [p, q] of [[a, b], [b, c], [c, a]]) {
+      const key = p < q ? p * 4294967 + q : q * 4294967 + p, o = E.get(key);
+      if (!o) E.set(key, { p, q, nx, ny, nz, n: 1, f: true });
+      else { o.n++; o.f = o.n > 2 || Math.abs(o.nx * nx + o.ny * ny + o.nz * nz) < 0.966; } // 兩面夾角 > 15° 才算轉折邊
+    }
+  }
+  const adj = new Map(), add = (v, w) => { const l = adj.get(v); if (l) l.push(w); else adj.set(v, [w]); };
+  for (const e of E.values()) if (e.f) { add(e.p, e.q); add(e.q, e.p); }
+  const straight = (a, v, b) => {
+    const ux = P[v * 3] - P[a * 3], uy = P[v * 3 + 1] - P[a * 3 + 1], uz = P[v * 3 + 2] - P[a * 3 + 2], wx = P[b * 3] - P[v * 3], wy = P[b * 3 + 1] - P[v * 3 + 1], wz = P[b * 3 + 2] - P[v * 3 + 2];
+    return (ux * wx + uy * wy + uz * wz) / (Math.hypot(ux, uy, uz) * Math.hypot(wx, wy, wz)) > 0.99996; // < 0.5°
+  };
+  const thru = new Set(); for (const [v, l] of adj) if (l.length === 2 && straight(l[0], v, l[1])) thru.add(v);
+  const seg = [], pt = [];
+  for (const [v, l] of adj) {
+    if (thru.has(v)) continue;
+    pt.push(P[v * 3], P[v * 3 + 1], P[v * 3 + 2]);
+    for (let w of l) {
+      let prev = v; while (thru.has(w)) { const m = adj.get(w), nx = m[0] === prev ? m[1] : m[0]; prev = w; w = nx; }
+      if (w > v) seg.push(P[v * 3], P[v * 3 + 1], P[v * 3 + 2], P[w * 3], P[w * 3 + 1], P[w * 3 + 2]);
+    }
+  }
+  return { seg: new Float64Array(seg), pt: new Float64Array(pt) };
+}
+function elEdges(cat, k) {
+  const key = cat.ci + ':' + k; let f = snapCache.get(key);
+  if (!f) { const e = cat.els[k]; f = featureEdges(cat.pos, cat.idx.subarray(e.i0, e.i0 + e.ic)); if (snapCache.size > 400) snapCache.delete(snapCache.keys().next().value); snapCache.set(key, f); }
+  return f;
+}
+const snapV = new THREE.Vector3(), snapM = new THREE.Matrix4();
+// 點在畫面上看得到（沒有被別的東西擋住、沒有被剖掉）
+function snapVisible(p) {
+  if (!inClip(p)) return false;
+  const o = camera.getWorldPosition(new THREE.Vector3()), d = p.clone().sub(o), L = d.length(); if (L < 0.05) return false;
+  const h = castRay(o, d.divideScalar(L)); return !h || h.distance > L - Math.max(0.03, L * 0.002);
+}
+function snapPick(x, y, r = 14) {
+  const hit = pickAt(x, y), face = hit && { point: hit.point, type: 'face' };
+  if (!SNAP.on || !(SNAP.end || SNAP.mid || SNAP.edge)) return face;
+  // 游標本身＋外圈 8 個方向：點在構件外緣一點點也鎖得到
+  const hits = [hit]; for (let i = 0; i < 8; i++) hits.push(pickAt(x + Math.cos(i * Math.PI / 4) * r * 0.8, y + Math.sin(i * Math.PI / 4) * r * 0.8));
+  const sets = [], seen = new Set();
+  for (const h of hits) {
+    if (!h) continue; const big = h.cat.els[h.k].ic / 3 > SNAP_MAX, key = h.cat.ci + ':' + h.k + (big ? ':' + h.face.a + ',' + h.face.b + ',' + h.face.c : '');
+    if (seen.has(key)) continue; seen.add(key);
+    sets.push(big ? featureEdges(h.cat.pos, [h.face.a, h.face.b, h.face.c]) : elEdges(h.cat, h.k));
+  }
+  if (!sets.length) return null;
+  camera.updateMatrixWorld();
+  const m = snapM.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse).elements, W = innerWidth / 2, H = innerHeight / 2, NEAR = 0.05;
+  const scr = (X, Y, Z) => { const w = m[3] * X + m[7] * Y + m[11] * Z + m[15]; return [((m[0] * X + m[4] * Y + m[8] * Z + m[12]) / w + 1) * W, (1 - (m[1] * X + m[5] * Y + m[9] * Z + m[13]) / w) * H, w]; };
+  const C = { end: [], mid: [], edge: [] };
+  const tryPt = (type, X, Y, Z) => { const s = scr(X, Y, Z); if (s[2] < NEAR) return; const d = Math.hypot(s[0] - x, s[1] - y); if (d <= r) C[type].push({ d, X, Y, Z, w: s[2] }); };
+  for (const { seg, pt } of sets) {
+    if (SNAP.end) for (let i = 0; i < pt.length; i += 3) tryPt('end', pt[i], pt[i + 1], pt[i + 2]);
+    if (SNAP.mid || SNAP.edge) for (let i = 0; i < seg.length; i += 6) {
+      let ax = seg[i], ay = seg[i + 1], az = seg[i + 2], bx = seg[i + 3], by = seg[i + 4], bz = seg[i + 5];
+      if (SNAP.mid) tryPt('mid', (ax + bx) / 2, (ay + by) / 2, (az + bz) / 2);
+      if (!SNAP.edge) continue;
+      const wa = m[3] * ax + m[7] * ay + m[11] * az + m[15], wb = m[3] * bx + m[7] * by + m[11] * bz + m[15];
+      if (wa < NEAR && wb < NEAR) continue;
+      if (wa < NEAR) { const q = (NEAR - wa) / (wb - wa); ax += (bx - ax) * q; ay += (by - ay) * q; az += (bz - az) * q; }
+      else if (wb < NEAR) { const q = (NEAR - wb) / (wa - wb); bx += (ax - bx) * q; by += (ay - by) * q; bz += (az - bz) * q; }
+      const A = scr(ax, ay, az), B = scr(bx, by, bz), dx = B[0] - A[0], dy = B[1] - A[1], l2 = dx * dx + dy * dy; if (l2 < 1e-6) continue;
+      const u = Math.min(1, Math.max(0, ((x - A[0]) * dx + (y - A[1]) * dy) / l2)), d = Math.hypot(A[0] + dx * u - x, A[1] + dy * u - y); if (d > r) continue;
+      const v = u * A[2] / ((1 - u) * B[2] + u * A[2]); // 透視修正：螢幕比例 → 空間比例
+      C.edge.push({ d, X: ax + (bx - ax) * v, Y: ay + (by - ay) * v, Z: az + (bz - az) * v, w: A[2] + (B[2] - A[2]) * v });
+    }
+  }
+  for (const type of ['end', 'mid', 'edge']) {
+    const L = C[type].sort((a, b) => Math.abs(a.d - b.d) > 1 ? a.d - b.d : a.w - b.w); // 螢幕上重疊時取靠近鏡頭的
+    for (let i = 0; i < L.length && i < 15; i++) { const p = new THREE.Vector3(L[i].X, L[i].Y, L[i].Z); if (snapVisible(p)) return { point: p, type }; }
+  }
+  return face;
+}
+// 鎖點標記：方框＝端點、三角形＝中點、菱形＝邊線
+const snapEl = document.createElement('div'); snapEl.id = 'snap'; snapEl.style.display = 'none'; $('labels').appendChild(snapEl);
+let snapAt = null, snapHideT = 0;
+function showSnap(s, ms = 0) {
+  snapAt = s && s.type !== 'face' ? s.point : null; snapHideT = ms ? performance.now() + ms : 0;
+  if (!snapAt) { snapEl.style.display = 'none'; return; }
+  snapEl.className = s.type; snapEl.innerHTML = `<i></i><span>${t(SNAP_NAME[s.type])}</span>`;
 }
 
 // ---------------- 座標顯示 ----------------
@@ -523,8 +626,11 @@ canvas.addEventListener('pointerup', e => {
   if (!down) return; const moved = Math.hypot(e.clientX - down.x, e.clientY - down.y); down = null;
   if (moved > 5) return;
   if (S.ar && S.ar.step !== 'view') return; // AR 校正前模型是隱藏的
+  if (S.tool === 'measure') { // 手指比滑鼠粗，鎖點範圍放大
+    const touch = e.pointerType !== 'mouse', s = snapPick(e.clientX, e.clientY, touch ? 28 : 14);
+    if (s) { showSnap(s, touch ? 1500 : 0); addMeasurePoint(s.point); } return;
+  }
   const h = pickAt(e.clientX, e.clientY);
-  if (S.tool === 'measure') { if (h) addMeasurePoint(h.point); return; }
   if (S.tool === 'locate' && h) { showPointInfo(h.point); return; }
   select(h ? { ci: h.cat.ci, k: h.k } : null);
 });
@@ -587,7 +693,13 @@ const mkDot = (p, color = 0x22d3ee) => {
   m.renderOrder = 10; overlay.add(m); return m;
 };
 function addLabel(cls = '') { const d = document.createElement('div'); d.className = 'lbl ' + cls; $('labels').appendChild(d); return d; }
+function undoMeasure() {
+  if (S.mpt) { overlay.remove(S.mpt.dot); S.mpt = null; return; }
+  const m = S.measures.pop(); if (!m) return;
+  m.objs.forEach(o => { overlay.remove(o); o.geometry.dispose(); }); m.lbl.remove();
+}
 function addMeasurePoint(p) {
+  if (S.mpt && S.mpt.p.distanceTo(p) < 1e-4) return; // 連點同一點
   if (!S.mpt) { S.mpt = { p, dot: mkDot(p) }; toast(t('再點第二點')); return; }
   const a = S.mpt.p, b = p;
   const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints([a, b]), new THREE.LineBasicMaterial({ color: 0x22d3ee, depthTest: false }));
@@ -658,9 +770,9 @@ function showPointInfo(p) {
 function setToolBtn(t, on) { document.querySelector(`#toolbar [data-tool=${t}]`)?.classList.toggle('on', on); }
 function setTool(t) {
   if (t === 'walk') { if (S.walk) exitWalk(); else { enterWalk(); setToolBtn('walk', true); } return; }
-  if (S.tool === t && !$('panel').classList.contains('hide') && t !== 'select') { $('panel').classList.add('hide'); setToolBtn(t, false); S.tool = 'select'; setToolBtn('select', true); updateClip(); return; }
+  if (S.tool === t && !$('panel').classList.contains('hide') && t !== 'select') { $('panel').classList.add('hide'); setToolBtn(t, false); S.tool = 'select'; showSnap(null); setToolBtn('select', true); updateClip(); return; }
   ['locate', 'select', 'measure', 'section', 'more'].forEach(x => setToolBtn(x, x === t));
-  S.tool = t; if (t !== 'measure' && S.mpt) { overlay.remove(S.mpt.dot); S.mpt = null; }
+  S.tool = t; if (t !== 'measure') showSnap(null); if (t !== 'measure' && S.mpt) { overlay.remove(S.mpt.dot); S.mpt = null; }
   if (t === 'select') $('panel').classList.add('hide'); else openPanel(t);
   updateClip();
 }
@@ -682,10 +794,15 @@ function openPanel(tool) {
   const head = (title) => `<header><span>${title}</span><button class="x">×</button></header>`;
   if (tool === 'measure') {
     h = head(t('測量')) + `<div class="body"><p class="mut">${t('在模型上依序點兩點，量測距離、水平距與高差。')}</p>
+      <div class="row snaprow"><label><input type="checkbox" data-sn="on" ${SNAP.on ? 'checked' : ''}> <b>${t('鎖點')}</b></label>${['end', 'mid', 'edge'].map(k => `<label><input type="checkbox" data-sn="${k}" ${SNAP[k] ? 'checked' : ''} ${SNAP.on ? '' : 'disabled'}> ${t(SNAP_NAME[k])}</label>`).join('')}</div>
       <table><tr><th>#</th><th class="n">${t('距離')}</th><th class="n">${t('水平距')}</th><th class="n">${t('高差')}</th></tr>
       ${S.measures.map((m, i) => `<tr><td>${i + 1}</td><td class="n">${fmt(m.d)}</td><td class="n">${fmt(m.dh)}</td><td class="n">${fmt(m.dz)}</td></tr>`).join('') || `<tr><td colspan="4" class="mut">${t('尚無量測')}</td></tr>`}</table>
-      <p class="mut">${t('單位：公尺')}</p><div class="row"><button class="btn" id="mclr">${t('清除全部')}</button></div></div>`;
-    after = () => $('mclr').onclick = () => { clearMeasures(); openPanel('measure'); };
+      <p class="mut">${t('單位：公尺')}</p><div class="row"><button class="btn" id="mundo">${t('復原上一點')}</button><button class="btn" id="mclr">${t('清除全部')}</button></div></div>`;
+    after = () => {
+      $('mclr').onclick = () => { clearMeasures(); openPanel('measure'); };
+      $('mundo').onclick = () => { undoMeasure(); openPanel('measure'); };
+      P.querySelectorAll('[data-sn]').forEach(c => c.onchange = () => { SNAP[c.dataset.sn] = c.checked; try { localStorage.setItem('w3d.snap', JSON.stringify(SNAP)); } catch { } showSnap(null); openPanel('measure'); });
+    };
   }
   if (tool === 'section') {
     if (!S.clip.on) { S.clip.on = true; updateClip(); }
@@ -915,7 +1032,8 @@ renderer.setAnimationLoop((time, xrFrame) => {
   const d = new THREE.Vector3(); camera.getWorldDirection(d);
   const az = Math.atan2(d.x, -d.z); $('needle').style.transform = `rotate(${-az}rad)`;
   $('hudn').textContent = t('N 真北｜視向 {d}°', { d: ((az * 180 / Math.PI + 360) % 360).toFixed(0) });
-  if (hoverXY && now - hoverT > 90 && MAN && S.cats.length) { hoverT = now; const h = pickAt(...hoverXY); hudPoint(h?.point); hoverXY = null; }
+  if (hoverXY && now - hoverT > 90 && MAN && S.cats.length) { hoverT = now; const ms = S.tool === 'measure', h = ms ? snapPick(...hoverXY) : pickAt(...hoverXY); if (ms) showSnap(h); hudPoint(h?.point); hoverXY = null; }
+  if (snapAt) { if (snapHideT && now > snapHideT) showSnap(null); else placeLbl(snapEl, snapAt); }
   for (const m of S.measures) placeLbl(m.lbl, tmp.copy(m.a).add(m.b).multiplyScalar(0.5).clone());
   if (gpsMark.visible && gpsLbl._p) placeLbl(gpsLbl, gpsLbl._p);
   if (gpsMark.visible) { const s = Math.max(camera.position.distanceTo(gpsMark.position) / 120, 0.5); gpsMark.children[0].scale.setScalar(s); gpsMark.children[0].position.y = 2 * s; }

@@ -36,7 +36,7 @@
       '類別': 'Kategori', '元素 ID': 'ID elemen', '建立階段': 'Tahap dibuat', '拆除階段': 'Tahap dibongkar', '無': 'Tidak ada',
       '中心座標': 'Koordinat pusat', '頂／底高程': 'Elevasi atas / bawah', 'Revit 參數': 'Parameter Revit', '篩選…': 'Cari…', '讀取中…': 'Memuat…',
       // 測量
-      '再點第二點': 'Klik titik kedua', '在模型上依序點兩點，量測距離、水平距與高差。': 'Klik dua titik pada model untuk mengukur jarak, jarak horizontal, dan beda tinggi.',
+      '再點第二點': 'Klik titik kedua', '鎖點': 'Snap', '端點': 'Ujung', '中點': 'Titik tengah', '邊線': 'Tepi', '復原上一點': 'Urungkan titik terakhir', '在模型上依序點兩點，量測距離、水平距與高差。': 'Klik dua titik pada model untuk mengukur jarak, jarak horizontal, dan beda tinggi.',
       '距離': 'Jarak', '水平距': 'Horizontal', '高差': 'Beda tinggi', '尚無量測': 'Belum ada pengukuran', '單位：公尺': 'Satuan: meter', '清除全部': 'Hapus semua',
       // 剖面
       '東西 E': 'Timur–Barat E', '南北 N': 'Utara–Selatan N', '高程 H': 'Elevasi H', '啟用剖面框': 'Aktifkan kotak potongan',
@@ -110,7 +110,7 @@
       '縮放至': 'Phóng tới', '隔離': 'Cô lập', '隱藏': 'Ẩn', '剖切此處': 'Cắt tại đây',
       '類別': 'Loại', '元素 ID': 'ID cấu kiện', '建立階段': 'Giai đoạn tạo', '拆除階段': 'Giai đoạn tháo dỡ', '無': 'Không',
       '中心座標': 'Tọa độ tâm', '頂／底高程': 'Cao độ đỉnh / đáy', 'Revit 參數': 'Thông số Revit', '篩選…': 'Lọc…', '讀取中…': 'Đang tải…',
-      '再點第二點': 'Nhấn điểm thứ hai', '在模型上依序點兩點，量測距離、水平距與高差。': 'Nhấn lần lượt hai điểm trên mô hình để đo khoảng cách, khoảng cách ngang và chênh cao.',
+      '再點第二點': 'Nhấn điểm thứ hai', '鎖點': 'Bắt điểm', '端點': 'Đầu mút', '中點': 'Trung điểm', '邊線': 'Cạnh', '復原上一點': 'Hoàn tác điểm cuối', '在模型上依序點兩點，量測距離、水平距與高差。': 'Nhấn lần lượt hai điểm trên mô hình để đo khoảng cách, khoảng cách ngang và chênh cao.',
       '距離': 'Khoảng cách', '水平距': 'K/c ngang', '高差': 'Chênh cao', '尚無量測': 'Chưa có phép đo', '單位：公尺': 'Đơn vị: mét', '清除全部': 'Xóa tất cả',
       '東西 E': 'Đông–Tây E', '南北 N': 'Bắc–Nam N', '高程 H': 'Cao độ H', '啟用剖面框': 'Bật hộp mặt cắt',
       '南北滑桿：左側為北、右側為南。': 'Thanh Bắc–Nam: trái = bắc, phải = nam.', '重設': 'Đặt lại', '縮放至剖面框': 'Phóng tới hộp cắt',
