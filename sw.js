@@ -28,7 +28,7 @@ self.addEventListener('fetch', e => {
     return;
   }
   // 其他（網頁、程式、manifest）：網路優先，失敗時用存檔（忽略 ?v= 等參數）
-  e.respondWith(fetch(req).then(r => {
+  e.respondWith(fetch(req, { cache: 'no-cache' }).then(r => { // no-cache：一定向網站確認有沒有新版（沒變就不重新下載）
     if (r.ok) { const cp = r.clone(); caches.open(CACHE).then(c => c.put(u.origin + u.pathname, cp)); }
     return r;
   }).catch(async () => {
