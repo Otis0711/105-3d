@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>構件 QR 貼紙列印</title>
+<style>
+  :root{--bg:#f4f6f9;--tx:#111827;--mut:#5b6474;--line:#d5dbe3;--acc:#2563eb}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--tx);font:14px/1.6 "Microsoft JhengHei","PingFang TC","Noto Sans TC",system-ui,sans-serif}
+  .tool{max-width:820px;margin:0 auto;padding:16px}
+  .tool h1{font-size:20px;margin:0 0 6px}
+  .tool p{margin:4px 0;color:var(--mut)}
+  .tool label{font-weight:bold}
+  .tool .f{display:block;margin:12px 0 4px}
+  .tool input[type=text]{width:100%;padding:8px;border:1px solid var(--line);border-radius:6px;font:inherit}
+  .tool select{padding:7px;border:1px solid var(--line);border-radius:6px;font:inherit}
+  .tool button{padding:7px 14px;border:1px solid var(--line);border-radius:7px;background:#fff;font:inherit;cursor:pointer}
+  .tool .go{margin-top:14px;background:var(--acc);border-color:var(--acc);color:#fff;font-weight:bold;padding:9px 20px}
+  .tool .warn{margin:8px 0;padding:8px 12px;border-radius:7px;background:#fef3c7;color:#92400e}
+  .pick{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}
+  .pick label{font-weight:normal;padding:3px 9px;border:1px solid var(--line);border-radius:14px;background:#fff;cursor:pointer;user-select:none}
+  .pick input{margin:0 4px 0 0;vertical-align:-2px}
+  .page{background:#fff;width:210mm;height:297mm;margin:14px auto;padding:10mm;border:1px solid var(--line);display:grid;gap:4mm;align-content:start;overflow:hidden}
+  .s2{grid-template-columns:repeat(2,1fr);grid-auto-rows:89mm}
+  .s3{grid-template-columns:repeat(3,1fr);grid-auto-rows:66mm}
+  .s1{grid-template-columns:1fr;grid-auto-rows:136mm}
+  .st{border:1px dashed #94a3b8;border-radius:3mm;padding:3mm;text-align:center;display:flex;flex-direction:column;align-items:center;justify-content:center;overflow:hidden}
+  .st b{font-size:22px;line-height:1.2}.s3 .st b{font-size:17px}.s1 .st b{font-size:44px}
+  .st small{font-size:11px;color:#333;line-height:1.4}.s3 .st small{font-size:9px}.s1 .st small{font-size:16px}
+  .st svg{width:52mm;height:52mm;margin:1mm 0}.s3 .st svg{width:36mm;height:36mm}.s1 .st svg{width:88mm;height:88mm}
+  @media (max-width:820px){.page{zoom:.45}}
+  @media print{
+    @page{size:A4;margin:0}
+    body{background:#fff}
+    .tool{display:none}
+    .page{border:0;margin:0;zoom:1;break-after:page}
+  }
+</style>
+</head>
+<body>
+<div class="tool">
+  <h1>構件 QR 貼紙列印</h1>
+  <p>每張貼紙對應一個構件。手機相機掃描後，直接打開該構件的 3D 模型；需要登入的網站還能看相關圖說。</p>
+  <div class="warn" id="warn"></div>
+  <label class="f" for="base">貼紙要連到哪個網址</label>
+  <input id="base" type="text">
+  <label class="f">要印哪些</label>
+  <div id="picks">讀取中…</div>
+  <label class="f" for="size">貼紙大小（A4）</label>
+  <select id="size"><option value="3">小：一頁 12 張</option><option value="2" selected>中：一頁 6 張</option><option value="1">大：一頁 2 張</option></select>
+  <div><button class="go" onclick="print()">列印</button> <span id="cnt"></span></div>
+</div>
+<div id="pages"></div>
+<script src="vendor/qrcode.js"></script>
+<script type="module">
+  const $ = id => document.getElementById(id), esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const base = $('base'); base.value = location.origin + location.pathname.replace(/[^/]*$/, '');
+  const get = async u => JSON.parse((await (await fetch(u, { cache: 'no-cache' })).text()).replace(/^\uFEFF/, ''));
+  let L = [], on = new Set();
+  function warn() {
+    const local = /^https?:\/\/(localhost|127\.|10\.|192\.168\.)/.test(base.value);
+    $('warn').textContent = local ? '目前是這台電腦的網址，手機在工地掃不到。請先改成正式網站的網址再列印。' : '網址會印在貼紙的 QR 裡，之後換網址，貼紙就要重印。請先確定正式網址。';
+  }
+  const url = x => base.value.trim().replace(/[?#].*$/, '').replace(/\/?$/, '/') + '?m=check&el=' + encodeURIComponent(x.key);
+  function svg(u) {
+    const q = qrcode(0, 'M'); q.addData(u); q.make(); const n = q.getModuleCount(), z = 4; let d = '';
+    for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (q.isDark(r, c)) d += `M${c + z},${r + z}h1v1h-1z`;
+    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${n + 2 * z} ${n + 2 * z}" shape-rendering="crispEdges"><rect width="100%" height="100%" fill="#fff"/><path d="${d}" fill="#000"/></svg>`;
+  }
+  function render() {
+    warn(); const A = L.filter(x => on.has(x.key)), s = $('size').value, per = { 1: 2, 2: 6, 3: 12 }[s]; let h = '';
+    for (let i = 0; i < A.length; i += per) h += `<div class="page s${s}">${A.slice(i, i + per).map(x => `<div class="st"><b>${esc(x.name)}</b>${svg(url(x))}<small>${esc(x.info)}<br>掃描看 3D 模型　Pindai: model 3D　Quét: mô hình 3D<br>新北市105市道改善蜿蜒路段新闢道路工程</small></div>`).join('')}</div>`;
+    $('pages').innerHTML = h; $('cnt').textContent = `${A.length} 張，${Math.ceil(A.length / per)} 頁`;
+  }
+  function picks() {
+    const G = [...new Set(L.map(x => x.g))];
+    $('picks').innerHTML = G.map(g => `<p><label>${g}</label>　<button data-g="${g}" data-v="1">全選</button> <button data-g="${g}">全不選</button></p><div class="pick">${L.filter(x => x.g === g).map(x => `<label><input type="checkbox" value="${esc(x.key)}" ${on.has(x.key) ? 'checked' : ''}>${esc(x.s)}</label>`).join('')}</div>`).join('');
+    $('picks').querySelectorAll('input').forEach(i => i.onchange = () => { i.checked ? on.add(i.value) : on.delete(i.value); render(); });
+    $('picks').querySelectorAll('button').forEach(b => b.onclick = () => { L.filter(x => x.g === b.dataset.g).forEach(x => b.dataset.v ? on.add(x.key) : on.delete(x.key)); picks(); render(); });
+  }
+  base.oninput = render; $('size').onchange = render;
+  try {
+    const [C, F, T] = await Promise.all([get('data/OST_StructuralColumns.meta.json'), get('data/OST_BridgeFoundations.meta.json'), get('data/rebar_tables.json').catch(() => ({}))]);
+    const num = s => +(s.match(/\d+/) || [0])[0], ord = (a, b) => (a.s[0] === 'A') - (b.s[0] === 'A') || num(a.s) - num(b.s) || a.s.localeCompare(b.s);
+    const P = C.els.filter(e => /^(P\d+|A\d)$/.test(e.t)).map(e => ({ g: '橋墩、橋台', s: e.t, key: e.t, name: (e.t[0] === 'A' ? '橋台 ' : '橋墩 ') + e.t, info: T[e.t]?.type || '' })).sort(ord);
+    const W = F.els.filter(e => /井式基礎/.test(e.f)).map(e => ({ g: '井式基礎', s: e.t, key: 'W-' + e.t, name: '井式基礎 ' + e.t, info: T['井基 ' + e.t]?.type || '' })).sort(ord);
+    L = [...P, ...W]; on = new Set(P.map(x => x.key)); picks(); render();
+  } catch (e) { $('picks').textContent = '讀取模型資料失敗：' + e.message + '（請用 start.bat 開啟網站）'; }
+</script>
+</body>
+</html>

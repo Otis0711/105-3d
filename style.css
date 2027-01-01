@@ -221,3 +221,110 @@ body.ar #toast{white-space:pre-line;text-align:center}
   linear-gradient(#22d3ee,#22d3ee) 100% 100%/28px 4px no-repeat,linear-gradient(#22d3ee,#22d3ee) 100% 100%/4px 28px no-repeat}
 #arvid{transform-origin:50% 50%}
 body.ar{overflow:hidden}
+
+/* 圖說（drawings.js） */
+.big.teal{background:#0f766e}
+#dwg{position:fixed;left:0;top:0;bottom:0;z-index:30;background:var(--bg);display:flex;flex-direction:column;border-right:1px solid var(--line);user-select:none;-webkit-user-select:none}
+#dwg.full{right:0;width:auto!important;border:0}
+#dwg.solo{z-index:110}
+#dwg .dh{display:flex;gap:6px;align-items:center;padding:8px;padding-top:max(8px,env(safe-area-inset-top));background:var(--panel);border-bottom:1px solid var(--line)}
+#dwg .dh .btn,#dwg .df .btn{padding:8px 12px;font-size:14px;white-space:nowrap}
+#dwg .dh .dx{font-size:18px;line-height:1;padding:8px 12px}
+#dq{flex:1;min-width:0;background:#1a202b;border:1px solid var(--line);border-radius:7px;color:var(--tx);padding:8px 10px;font:inherit;font-size:16px}
+#dwg .dt{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:0 4px}
+#dwg .db{flex:1;display:flex;min-height:0;position:relative}
+#dwg .dtree{width:216px;flex:none;overflow:auto;border-right:1px solid var(--line);background:var(--panel);padding-bottom:20px}
+#dwg .dlist{flex:1;min-width:0;display:flex;flex-direction:column}
+#dwg .dtree button.tg,#dwg .dtree button.ti{display:flex;width:100%;align-items:center;gap:8px;border:0;background:none;text-align:left;padding:10px 12px}
+#dwg .dtree span{flex:1;min-width:0}
+#dwg .dtree i{font-style:normal;font-size:12px;color:var(--mut);font-variant-numeric:tabular-nums}
+#dwg .dtree .tg{border-top:1px solid var(--line);font-weight:bold}
+#dwg .dtree .tg.open{background:var(--panel2)}
+#dwg .dtree .ti{padding-left:20px;font-size:13px}
+#dwg .dtree .ti b{min-width:34px;color:var(--org)}
+#dwg .dtree .ti:hover,#dwg .dtree .tg:hover{background:var(--panel2)}
+#dwg .dtree .ti.on{background:var(--acc);color:#fff}
+#dwg .dtree .ti.on i,#dwg .dtree .ti.on b{color:#fff}
+#dwg .seg{display:flex;margin:8px;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+#dwg .seg button{flex:1;border:0;background:var(--panel2);padding:7px 6px;font-size:13px}
+#dwg .seg button.on{background:var(--acc);color:#fff}
+#dwg .seg.sm{margin:0 0 0 auto;flex:none}
+#dwg .seg.sm button{padding:5px 10px}
+#dwg .dlh{display:flex;align-items:center;gap:8px;padding:8px 10px;border-bottom:1px solid var(--line)}
+#dwg .dls{flex:1;overflow:auto;padding:4px 10px 24px;-webkit-overflow-scrolling:touch}
+#dwg .dhint{padding:24px 16px;font-size:14px;line-height:1.9}
+#dwg .dc{display:flex;gap:10px;width:100%;align-items:center;text-align:left;background:none;border:0;border-bottom:1px solid var(--line);padding:8px 2px}
+#dwg .dc:hover{background:var(--panel)}
+#dwg .dc img{width:112px;height:79px;object-fit:contain;background:#fff;border-radius:4px;flex:none}
+#dwg .dc span{min-width:0}
+#dwg .dc b{display:block;font-weight:normal;font-size:14px}
+#dwg .dc small{color:var(--mut)}
+#dwg .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px;padding-top:6px}
+#dwg .grid .dc{flex-direction:column;align-items:stretch;border:1px solid var(--line);border-radius:8px;padding:6px}
+#dwg .grid .dc img{width:100%;height:auto;aspect-ratio:420/297}
+#dwg .dfilt{position:absolute;inset:0;background:var(--bg);overflow:auto;padding:10px 14px;z-index:2}
+#dwg .fg{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}
+#dwg .fg button{background:var(--panel2);border:1px solid var(--line);border-radius:7px;padding:8px 10px;min-width:46px;font-size:14px}
+#dwg .fg button.on{background:var(--acc);border-color:var(--acc);color:#fff}
+#dwg .big1{flex:1;padding:12px;font-size:16px}
+#dwg .dv{flex:1;position:relative;overflow:hidden;background:#cbd5df;touch-action:none;cursor:grab;min-height:0}
+#dwg .dv:active{cursor:grabbing}
+#dimg{position:absolute;left:0;top:0;transform-origin:0 0;max-width:none;background:#fff;pointer-events:none}
+#dload{position:absolute;left:50%;top:12px;transform:translateX(-50%);background:#000b;padding:4px 12px;border-radius:12px;font-size:13px;pointer-events:none}
+#dwg .dz{position:absolute;right:10px;top:10px;display:flex;flex-direction:column;gap:6px}
+#dwg .dz button{width:42px;height:42px;border-radius:9px;border:1px solid var(--line);background:var(--panel);font-size:18px}
+#dwg .df{display:flex;align-items:center;gap:6px;padding:8px;padding-bottom:max(8px,env(safe-area-inset-bottom));background:var(--panel);border-top:1px solid var(--line)}
+#dwg .df .sp{flex:1}
+#dwg button:disabled{opacity:.35;cursor:default}
+#dwg .dmenu{position:absolute;right:8px;bottom:8px;width:min(400px,calc(100% - 16px));max-height:calc(100% - 16px);overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 12px;box-shadow:0 8px 28px #0008;cursor:auto;touch-action:pan-y;z-index:3}
+#dwg .dmenu a.btn{display:flex;gap:10px;justify-content:space-between;color:var(--tx);text-decoration:none;margin:5px 0;padding:9px 10px;word-break:break-all}
+#dwg .dmenu a small{white-space:nowrap;opacity:.8}
+#dwg .dmenu summary{cursor:pointer;font-size:13px;margin:8px 0;color:var(--acc)}
+#dwg .dsplit{position:absolute;right:-5px;top:0;bottom:0;width:10px;cursor:col-resize;touch-action:none;z-index:4}
+#dwg .dsplit:hover{background:#3b82f688}
+#dwg.nar .dtree{width:100%;border:0}
+#dwg.nar.pg-tree .dlist{display:none}
+#dwg.nar.pg-list .dtree{display:none}
+#dwgback{position:fixed;left:50%;bottom:calc(120px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:25;background:var(--acc);border:0;border-radius:22px;padding:11px 20px;color:#fff;box-shadow:0 4px 16px #0008;white-space:nowrap}
+.dwgrel{display:block;width:100%;padding:8px 10px;margin-bottom:6px}
+/* 並排時，3D 的左側按鈕與面板移到圖說右邊 */
+body.dwside #toolbar{left:calc(50% + var(--L) / 2)}
+body.dwside #toolbar button{min-width:0;padding:6px 8px}
+body.dwside #hud{left:calc(var(--L) + 12px);max-width:calc(100% - var(--L) - 260px)}
+body.dwside #ver{left:calc(var(--L) + 12px)}
+body.dwside #scheme{left:calc(var(--L) + 12px);top:84px}
+body.dwside #info,body.dwside #side{left:calc(var(--L) + 12px);top:134px;max-height:calc(100% - 214px);width:min(340px,calc(100% - var(--L) - 80px))}
+body.dwside #legend{left:calc(var(--L) + 12px)}
+body.dwside #panel{top:134px;width:min(330px,calc(100% - var(--L) - 24px))}
+body.dwside #toast{left:calc(50% + var(--L) / 2)}
+/* 模式選單 */
+#modes{position:fixed;z-index:120;width:min(300px,calc(100% - 16px));background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:4px 10px;box-shadow:0 8px 28px #000a}
+#modes .big{margin:7px 0;padding:11px}
+#modes .big:disabled{opacity:.45;cursor:default}
+@media(max-width:899px){#toolbar [data-tool=dwg]{display:none}} #toolbar{width:max-content} #toolbar button span{white-space:nowrap} @media(max-width:700px){#toolbar{width:auto} #toolbar button{padding:5px 0} #toolbar button span{font-size:11px}}
+
+/* 現場工具（site.js）與圖說量尺寸 */
+.win header .back{background:none;border:0;font-size:18px;line-height:1;padding:2px 6px 2px 0;color:inherit;cursor:pointer}
+.site .pt,.pt{width:100%;border-collapse:collapse;font-size:13px}
+.pt th{text-align:left;color:var(--mut);font-weight:normal;padding:3px 5px;border-bottom:1px solid var(--line);white-space:nowrap}
+.pt td{padding:4px 5px;border-bottom:1px solid var(--line);vertical-align:top}
+.pt .n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.pt .c td{font-weight:bold}.pt .nt td{color:var(--mut);font-size:12px;border-bottom:0;padding-top:0}.pt .no td{color:var(--mut)}
+.site .tw{overflow-x:auto;margin:6px 0}
+.site input[type=text]{width:110px}
+.site .chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}
+.site .chips button{padding:5px 9px;border-radius:14px;border:1px solid var(--line);background:none;color:inherit;font-size:13px;cursor:pointer}
+.site .chips .on{background:#2563eb;border-color:#2563eb;color:#fff}
+.site .big2{font-size:16px;margin:10px 0 4px}.site .big2 b{font-size:26px}.site .big2 span{margin-left:10px}
+.siterow{margin-top:6px}.rbsum td:last-child{font-weight:bold}
+.lbl.site{background:#1e2430dd;color:#fde68a;font-size:11px;padding:0 4px;margin-top:-14px}
+#panel a{color:#60a5fa}
+#dmsvg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#dmsvg circle,#dmsvg path{fill:none;stroke:#dc2626;stroke-width:1.5}#dmsvg .ln{stroke-width:2.5}#dmsvg circle.c,#dmsvg path.c{stroke:#2563eb}
+#dmsvg text{font:bold 16px system-ui,sans-serif;fill:#b91c1c;stroke:#fff;stroke-width:4px;paint-order:stroke;text-anchor:middle}
+#dwg .dv.meas{cursor:crosshair}
+#dmbar{position:absolute;left:10px;right:62px;top:10px;display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:8px 10px;border-radius:10px;background:var(--panel);border:1px solid var(--line);font-size:14px;z-index:1;cursor:default}
+#dmbar.hide{display:none}#dmbar small{display:block;color:var(--mut)}#dmbar span{flex:1 1 180px}#dmbar .x{background:none;border:0;color:var(--mut);font-size:20px;cursor:pointer;margin-left:auto}
+#dwg .dz button svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;vertical-align:middle}#dwg .dz button.on{background:#2563eb;color:#fff}
+@media(min-width:900px){#info.wide{width:440px}}
+.rb td:nth-child(3){white-space:nowrap}

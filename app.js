@@ -45,7 +45,7 @@ const EMBED = window.self !== window.top; // 嵌在其他網頁裡（如 claude.
 // ★ 現場 AR 開關：自動判斷。相機只能在 https（或 localhost）使用，嵌在其他網頁裡也不行；
 //   要強制關閉 AR，把下一行改成 const AR_ON = false;
 const AR_ON = window.isSecureContext && !EMBED;
-const QM0 = new URLSearchParams(location.search).get('m');      // check / progress / ar
+const QM0 = new URLSearchParams(location.search).get('m');      // check / progress / dwg / ar
 const QM = !AR_ON && QM0 === 'ar' ? 'check' : QM0;              // AR 關閉時，?m=ar 改開模型檢核
 // 鋼筋（RB_* 類別，依配筋圖產生、不在 Revit 裡）檔案很大，網址加 ?rebar=1 才下載；「更多」面板有按鈕
 const REBAR = new URLSearchParams(location.search).get('rebar') === '1';
@@ -70,7 +70,10 @@ const ghostMat = new THREE.MeshLambertMaterial({ color: 0x9fb4cc, transparent: t
 const world = new THREE.Group(); scene.add(world);     // 模型本體
 const overlay = new THREE.Group(); scene.add(overlay); // 測量、GPS 等（不受剖面影響）
 
-function resize() { const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); }
+// 3D 畫面範圍：平常是整個視窗；開圖說並排時只用右側（VP.x = 圖說寬度）
+const VP = { x: 0, w: innerWidth };
+function resize() { VP.w = Math.max(1, innerWidth - VP.x); const w = VP.w, h = innerHeight; canvas.style.left = $('labels').style.left = VP.x + 'px'; canvas.style.width = w + 'px'; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); }
+function setViewportX(x) { VP.x = x; document.body.style.setProperty('--L', x + 'px'); document.body.classList.toggle('dwside', x > 0); resize(); }
 addEventListener('resize', resize); resize();
 
 // ---------------- 狀態 ----------------
@@ -101,7 +104,7 @@ async function load() {
   MAN = await (await fetch('data/manifest.json?t=' + Date.now(), { cache: 'no-store' })).json();
   if (MAN.busy) throw new Error('BUSY'); // Revit 外掛正在匯出
   PH = MAN.phases;
-  const V = '?v=' + encodeURIComponent(MAN.exported); // 重新匯出後避免讀到瀏覽器快取的舊資料
+  const V = '?v=' + encodeURIComponent(MAN.cats.reduce((m, c) => isRB(c) && c.exported > m ? c.exported : m, MAN.exported)); // 鋼筋另外產生時也要換版； 重新匯出後避免讀到瀏覽器快取的舊資料
   S.ver = V;
   showVersion();
   const phIdx = new Map(PH.map((p, i) => [p, i]));
@@ -363,7 +366,7 @@ function applyState() {
         const key = cat.ci + ':' + k;
         if (S.hidden.has(key)) v = 0;
         else if (S.view && (S.view.hc.has(cat.key) || S.view.mask.get(cat.key)?.[k])) v = 0;
-        else if (S.isolate && !S.isolate.has(key)) v = 2;
+        else if (S.isolate && !S.isolate.has(key)) v = S.only === S.isolate ? 0 : 2; // S.only：其他構件完全不顯示（看鋼筋時）
         const sch = S.scheme;
         if (v === 1 && sch) {
           if (sch.hiddenCats.has(cat.key)) v = S.hideMode;
@@ -389,7 +392,8 @@ function applyState() {
         }
         // 鋼筋透視：鋼筋類別（RB_*）照常顯示，有鋼筋的混凝土類別改半透明，其餘隱藏
         if (v === 1 && S.xray && !isRB(cat)) v = xrayGhost(cat.key) ? 2 : 0;
-        if (v && S.sel && S.sel.ci === cat.ci && S.sel.k === k) { v = 1; c = C_SEL; }
+        if (v && S.sel && S.sel.ci === cat.ci && S.sel.k === k && !(S.xray && v === 2)) { // 透視時選到混凝土不蓋住鋼筋
+          v = 1; c = C_SEL; }
       }
       vis[k] = v;
       const r = c ? c[0] : S.useMat ? base[k * 3] : cat.crgb[0], g = c ? c[1] : S.useMat ? base[k * 3 + 1] : cat.crgb[1], b = c ? c[2] : S.useMat ? base[k * 3 + 2] : cat.crgb[2];
@@ -426,7 +430,7 @@ function castRay(origin, dir) {
   return best;
 }
 function pickAt(x, y) {
-  ndc.set(x / innerWidth * 2 - 1, -(y / innerHeight) * 2 + 1); ray.setFromCamera(ndc, camera);
+  ndc.set((x - VP.x) / VP.w * 2 - 1, -(y / innerHeight) * 2 + 1); ray.setFromCamera(ndc, camera);
   return castRay(ray.ray.origin.clone(), ray.ray.direction.clone());
 }
 
@@ -498,8 +502,9 @@ function snapPick(x, y, r = 14) {
   }
   if (!sets.length) return null;
   camera.updateMatrixWorld();
-  const m = snapM.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse).elements, W = innerWidth / 2, H = innerHeight / 2, NEAR = 0.05;
+  const m = snapM.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse).elements, W = VP.w / 2, H = innerHeight / 2, NEAR = 0.05;
   const scr = (X, Y, Z) => { const w = m[3] * X + m[7] * Y + m[11] * Z + m[15]; return [((m[0] * X + m[4] * Y + m[8] * Z + m[12]) / w + 1) * W, (1 - (m[1] * X + m[5] * Y + m[9] * Z + m[13]) / w) * H, w]; };
+  x -= VP.x; // 以下以 3D 畫面左上角為原點
   const C = { end: [], mid: [], edge: [] };
   const tryPt = (type, X, Y, Z) => { const s = scr(X, Y, Z); if (s[2] < NEAR) return; const d = Math.hypot(s[0] - x, s[1] - y); if (d <= r) C[type].push({ d, X, Y, Z, w: s[2] }); };
   for (const { seg, pt } of sets) {
@@ -638,7 +643,7 @@ let hoverXY = null, hoverT = 0;
 
 // ---------------- 選取與資訊視窗 ----------------
 async function select(s) {
-  S.sel = s; applyState();
+  S.sel = s; SITE?.leave(); $('info').classList.remove('wide'); applyState();
   if (!s) { $('info').classList.add('hide'); return; }
   const cat = S.cats[s.ci], e = cat.els[s.k];
   const box = elBox(cat, s.k), c = box.getCenter(new THREE.Vector3()), [E, N] = toEN(c);
@@ -646,7 +651,7 @@ async function select(s) {
   w.innerHTML = `<header><span title="${esc((e.f || cat.name) + (e.t ? '：' + e.t : ''))}">${esc(e.f ? tc(e.f) : cn(cat))}${e.t ? t('：') + esc(tc(e.t)) : ''}</span><button class="x">×</button></header>
   <div class="body">
    <div class="row"><button class="btn sm" data-a="zoom">${t('縮放至')}</button><button class="btn sm" data-a="iso">${t('隔離')}</button><button class="btn sm" data-a="hide">${t('隱藏')}</button><button class="btn sm" data-a="clip">${t('剖切此處')}</button><button class="btn sm" data-a="all">${t('全部顯示')}</button></div>
-   <table class="kv"><tr><td>${t('類別')}</td><td>${esc(cn(cat))}</td></tr><tr><td>${t('元素 ID')}</td><td>${e.id}</td></tr>
+   <div id="rbsum"></div><table class="kv"><tr><td>${t('類別')}</td><td>${esc(cn(cat))}</td></tr><tr><td>${t('元素 ID')}</td><td>${e.id}</td></tr>
    <tr><td>${t('建立階段')}</td><td>${e.ph ? tcx(e.ph) : '—'}</td></tr><tr><td>${t('拆除階段')}</td><td>${e.pd ? tcx(e.pd) : t('無')}</td></tr>
    <tr><td>${t('中心座標')}</td><td>E ${fmt(E)}<br>N ${fmt(N)}<br>H ${fmt(c.y)}</td></tr>
    <tr><td>${t('頂／底高程')}</td><td>${fmt(box.max.y)} / ${fmt(box.min.y)}</td></tr>${schemeInfo(cat, s.k)}</table>
@@ -654,10 +659,13 @@ async function select(s) {
    <table class="kv" id="ptab"><tr><td colspan="2" class="mut">${t('讀取中…')}</td></tr></table>
   </div>`;
   w.querySelector('.x').onclick = () => select(null);
+  SITE?.buttons(w, s);
+  DWG?.infoButton(w, cat, s.k);
   w.querySelectorAll('[data-a]').forEach(b => b.onclick = () => elAction(b.dataset.a, s));
   dragWin(w);
   if (!cat.props) { const j = await (await fetch(`data/${cat.key}.json${S.ver}`)).json(); cat.props = new Map(j.els.map(x => [x.id, x.p])); }
-  if (S.sel !== s) return;
+  if (S.sel !== s || !$('ptab')) return;
+  if (isRB(cat) && SITE) $('rbsum').innerHTML = SITE.rebarSummary(cat, e);
   const p = cat.props.get(e.id) || {};
   const draw = q => { $('ptab').innerHTML = Object.entries(p).filter(([k, v]) => !q || (k + tp(k) + v).toLowerCase().includes(q)).map(([k, v]) => `<tr><td title="${esc(k)}">${esc(tp(k))}</td><td>${tcx(v)}</td></tr>`).join('') || `<tr><td class="mut">${t('無')}</td></tr>`; };
   draw(''); $('pf').oninput = ev => draw(ev.target.value.trim().toLowerCase());
@@ -672,7 +680,7 @@ function elAction(a, s) {
   if (a === 'zoom') frame(elBox(cat, s.k));
   if (a === 'iso') { S.isolate = new Set([key]); applyState(); frame(elBox(cat, s.k)); }
   if (a === 'hide') { S.hidden.add(key); select(null); }
-  if (a === 'all') { S.hidden.clear(); S.isolate = null; applyState(); }
+  if (a === 'all') { if (S.only && S.only === S.isolate) S.xray = false; S.hidden.clear(); S.isolate = null; applyState(); }
   if (a === 'clip') { const b = elBox(cat, s.k).expandByScalar(5); S.clip.box.copy(b).intersect(S.bbox); S.clip.on = true; updateClip(); setTool('section'); frame(S.clip.box); }
 }
 function dragWin(w) {
@@ -755,7 +763,7 @@ function startGPS() {
     const p = placeMarker(E, N, accuracy, t('我的位置 ±{n} m', { n: Math.round(accuracy) }));
     S.lastGps = { la, lo, E, N, accuracy };
     if (first) { first = false; goTo(p); const inside = p.x > S.bbox.min.x - 500 && p.x < S.bbox.max.x + 500 && p.z > S.bbox.min.z - 500 && p.z < S.bbox.max.z + 500; if (!inside) toast(t('目前位置不在模型範圍附近'), 4000); }
-    if (S.tool === 'locate') openPanel('locate');
+    if (S.tool === 'locate' && !$('panel').contains(document.activeElement)) openPanel('locate'); // 正在打字時不要重畫
   }, err => { toast(t('定位失敗：') + err.message, 4000); S.gps = null; }, { enableHighAccuracy: true, maximumAge: 2000, timeout: 20000 });
   openPanel('locate');
 }
@@ -769,6 +777,9 @@ function showPointInfo(p) {
 // ---------------- 工具列與面板 ----------------
 function setToolBtn(t, on) { document.querySelector(`#toolbar [data-tool=${t}]`)?.classList.toggle('on', on); }
 function setTool(t) {
+  if (t === 'dwg') { DWG?.toggle(); return; }
+  if (t === 'mode') { openModes(document.querySelector('#toolbar [data-tool=mode]'), 'check'); return; }
+  if (t === 'progress') { startMode(S.mode === 'progress' ? 'check' : 'progress'); return; }
   if (t === 'walk') { if (S.walk) exitWalk(); else { enterWalk(); setToolBtn('walk', true); } return; }
   if (S.tool === t && !$('panel').classList.contains('hide') && t !== 'select') { $('panel').classList.add('hide'); setToolBtn(t, false); S.tool = 'select'; showSnap(null); setToolBtn('select', true); updateClip(); return; }
   ['locate', 'select', 'measure', 'section', 'more'].forEach(x => setToolBtn(x, x === t));
@@ -827,16 +838,17 @@ function openPanel(tool) {
     const g = S.lastGps, k = S.lastPick;
     h = head(t('位置')) + `<div class="body">
       <div class="row"><button class="btn ${S.gps ? '' : 'pri'}" id="gps">${S.gps ? t('停止 GPS 定位') : t('開啟 GPS 定位')}</button>${g ? `<button class="btn" id="gme">${t('前往我的位置')}</button>` : ''}</div>
-      ${g ? `<table class="kv"><tr><td>${t('經緯度')}</td><td>${g.la.toFixed(7)}, ${g.lo.toFixed(7)}</td></tr><tr><td>TWD97</td><td>E ${fmt(g.E, 2)}<br>N ${fmt(g.N, 2)}</td></tr><tr><td>${t('精度')}</td><td>±${Math.round(g.accuracy)} m</td></tr></table>` : `<p class="mut">${t('手機在工地現場開啟後，紅色標記會顯示你在模型中的位置。')}</p>`}
+      ${g ? `<table class="kv"><tr><td>${t('經緯度')}</td><td>${g.la.toFixed(7)}, ${g.lo.toFixed(7)}</td></tr><tr><td>TWD97</td><td>E ${fmt(g.E, 2)}<br>N ${fmt(g.N, 2)}</td></tr>${SITE?.posRows(g.E, g.N) || ''}<tr><td>${t('精度')}</td><td>±${Math.round(g.accuracy)} m</td></tr></table>` : `<p class="mut">${t('手機在工地現場開啟後，紅色標記會顯示你在模型中的位置。')}</p>`}
       ${AR_ON ? `<div class="row"><button class="btn" id="goar">${t('📷 現場 AR（鏡頭疊合模型）')}</button></div>` : ''}
+      ${SITE?.staBox() || ''}
       <h3>${t('點選模型查座標')}</h3>
-      ${k ? `<table class="kv"><tr><td>TWD97</td><td>E ${fmt(k.E)}<br>N ${fmt(k.N)}</td></tr><tr><td>${t('高程')}</td><td>${fmt(k.H)}</td></tr><tr><td>${t('經緯度')}</td><td>${k.la.toFixed(7)}, ${k.lo.toFixed(7)}</td></tr></table>` : `<p class="mut">${t('開啟此面板時，點模型任一處即顯示該點座標。')}</p>`}
+      ${k ? `<table class="kv"><tr><td>TWD97</td><td>E ${fmt(k.E)}<br>N ${fmt(k.N)}</td></tr><tr><td>${t('高程')}</td><td>${fmt(k.H)}</td></tr><tr><td>${t('經緯度')}</td><td>${k.la.toFixed(7)}, ${k.lo.toFixed(7)}</td></tr>${SITE?.posRows(k.E, k.N, k.H) || ''}</table>` : `<p class="mut">${t('開啟此面板時，點模型任一處即顯示該點座標。')}</p>`}
       <h3>${t('前往座標')}</h3>
       <div class="row"><select id="ctype"><option value="tw">TWD97 E, N</option><option value="ll">${t('緯度, 經度')}</option></select></div>
       <div class="row"><input type="text" id="cin" placeholder="${t('例：288900, 2778150')}" style="flex:1"><button class="btn" id="cgo">${t('前往')}</button></div>
       <p class="mut">${t('座標系統：TWD97 TM2（取自 Revit 共用座標），高程單位公尺。')}</p></div>`;
     after = () => {
-      $('gps').onclick = startGPS;
+      $('gps').onclick = startGPS; SITE?.bindLocate(P);
       if ($('goar')) $('goar').onclick = () => startMode('ar');
       if (g) $('gme').onclick = () => goTo(gpsMark.position);
       $('cgo').onclick = () => {
@@ -861,6 +873,7 @@ function openPanel(tool) {
       <div class="row"><label><input type="checkbox" id="umat" ${S.useMat ? 'checked' : ''}> ${t('使用 Revit 材料顏色（取消則依類別上色）')}</label></div>
       <div class="row"><label><input type="checkbox" id="bgl" ${S.bgLight ? 'checked' : ''}> ${t('淺色背景')}</label></div>
       <div class="row"><button class="btn" id="vfit">${t('全部縮放')}</button>${EMBED ? '' : `<button class="btn" id="shot">${t('截圖下載')}</button>`}</div>
+      ${EMBED ? '' : `<h3>${t('構件 QR 貼紙')}</h3><div class="row"><a class="btn" href="stickers.html" target="_blank">${t('列印 QR 貼紙')}</a></div><p class="mut">${t('每墩貼一張，手機掃了就開該墩的模型。')}</p>`}
       <h3>${t('操作說明')}</h3>
       <p class="mut">${t('左鍵拖曳：旋轉｜右鍵拖曳：平移｜滾輪：縮放<br>手機：單指旋轉、雙指縮放平移；「平移」鈕可切換單指平移。<br>Esc：取消選取／離開漫遊')}</p>
       <p class="mut">${t('資料來源：')}${esc(MAN.source)}<br>${t('匯出時間：')}${esc(MAN.exported)}</p></div>`;
@@ -963,7 +976,7 @@ function offlinePrep() {
     const reg = await navigator.serviceWorker.ready;
     const V = S.ver, MO = MAN.binFmt === 'meshopt', BX = MO ? 'm.bin' : MAN.binExt || 'bin';
     const urls = ['./', 'index.html', 'app.js', 'i18n.js', 'style.css', 'vendor/three.module.min.js', 'vendor/OrbitControls.js', 'vendor/three-mesh-bvh.module.js',
-      'data/manifest.json', 'data/schemes.json' + V, 'data/views.json' + V];
+      'data/manifest.json', 'data/schemes.json' + V, 'data/views.json' + V, 'site.js', 'data/align.json', 'data/rebar_tables.json', ...['Piers', 'Abutments', 'Caissons'].map(f => `data/RB_${f}.json${V}`)];
     if (MO) urls.push('vendor/meshopt_decoder.module.js');
     if (AR_ON) urls.push('ar.js', 'qrpose.js', 'stations.json', 'vendor/jsQR.js');
     for (const c of MAN.cats.filter(c => REBAR || !isRB(c))) {
@@ -978,29 +991,88 @@ function offlinePrep() {
     reg.active?.postMessage({ type: 'precache', urls, v: S.ver.slice(3) && decodeURIComponent(S.ver.slice(3)) });
   }).catch(e => console.warn('離線模式未啟用', e));
 }
+// ---------------- 圖說（drawings/，只放在需要登入的網站；公開網站沒有這個資料夾，按鈕就不出現） ----------------
+let DWG = null;
+const dwgIdx = fetch('drawings/index.json', { cache: 'no-cache' }).then(r => r.ok && /json/.test(r.headers.get('content-type') || '') ? r.json() : null).catch(() => null);
+const dwgReady = QM === 'ar' ? Promise.resolve(null) : dwgIdx.then(async idx => {
+  if (!idx) return null;
+  const mod = await import('./drawings.js?v=' + Date.now());
+  $('startdwg').classList.remove('hide');
+  return DWG = mod.initDrawings(idx, { THREE, S, fromEN, elBox, frame, select, setViewportX, startMode, openModes, loaded, setToolBtn, toast, exitWalk, isRB });
+}).catch(e => { console.warn('圖說未載入', e); return null; });
+
+// ---------------- 現場工具（放樣座標、澆置方量、鋼筋表、里程；site.js） ----------------
+let SITE = null;
+const EL0 = new URLSearchParams(location.search).get('el');     // 掃構件 QR 貼紙：?m=check&el=P12
+const siteReady = QM === 'ar' ? Promise.resolve(null) : loaded.then(() => import('./site.js?v=' + Date.now())).then(async mod => {
+  SITE = mod.initSite({
+    THREE, S, EMBED, toEN, fromEN, elBox, frame, select, toast, isRB, addLabel, overlay, applyState, dragWin,
+    setXray: on => setXray(on, false), rebarMB: () => MAN.cats.filter(isRB).reduce((s, c) => s + c.bytes, 0) / 1048576,
+    dwgRebar: (cat, k, host) => DWG?.rebarOf(cat, k, host), openDwg: (list, title) => DWG.openList(list, title),
+    openLocate: () => { if (S.tool !== 'locate') setTool('locate'); else openPanel('locate'); },
+    markAt: (E, N, H, text) => { placeMarker(E, N, 2, text); gpsMark.position.y = H; gpsLbl._p = gpsMark.position.clone().add(new THREE.Vector3(0, 4.5, 0)); goTo(gpsMark.position); },
+  });
+  await SITE.ready; if (S.sel) select(S.sel);
+  return SITE;
+}).catch(e => { console.warn('現場工具未載入', e); return null; });
+if (EL0) dwgReady.then(() => siteReady).then(s => s?.openEl(EL0, REBAR));
+
+// ---------------- 模式：模型（含施工進度）／圖說／現場 AR ----------------
 function startMode(m) {
-  // AR 要用不含地形的精簡載入，所以重新開啟頁面
+  // AR 要用不含地形的精簡載入，所以進出 AR 都重新開啟頁面
   if (m === 'ar' && !AR_ON) m = 'check';
-  if (m === 'ar' && QM !== 'ar') { location.href = '?m=ar'; return; }
-  S.mode = m; document.body.classList.toggle('progress', m === 'progress');
+  if ((m === 'ar') !== (QM === 'ar')) { location.href = '?m=' + m; return; }
+  if (m === 'dwg') {
+    dwgReady.then(d => {
+      if (!d) { startMode('check'); return; } // 這個網站沒有放圖說
+      if (S.walk) exitWalk();
+      d.openAlone(); setUrl('dwg');
+    });
+    return;
+  }
+  if (DWG?.state.solo) DWG.close();
+  S.mode = m;
   $('start').querySelectorAll('.big').forEach(b => b.disabled = true);
   loaded.then(() => {
+    if (S.mode !== m) return; // 載入期間又改選別的
     $('start').classList.add('hide');
     if (m === 'ar') {
-      import('./ar.js?v=' + Date.now()).then(mod => mod.startAR({ THREE, renderer, scene, camera, controls, world, overlay, S, solidMat, applyState, toast, $, esc, PH, MAN, castRay, select }))
+      import('./ar.js?v=' + Date.now()).then(mod => mod.startAR({ THREE, renderer, scene, camera, controls, world, overlay, S, solidMat, applyState, toast, $, esc, PH, MAN, castRay, select, openModes }))
         .catch(e => { console.error(e); toast(t('AR 載入失敗：{msg}', { msg: e.message }), 6000); });
       return; // 網址保留 ?qr= 等參數（掃 QR 牌開啟時會帶標記編號）
     }
-    if (m === 'progress') {
+    const pro = m === 'progress', was = document.body.classList.contains('progress');
+    document.body.classList.toggle('progress', pro); setToolBtn('progress', pro);
+    if (pro) {
       $('side').classList.remove('hide');
-      const st = phaseStats(); let last = 0; st.forEach((s, i) => { if (s.n) last = i; });
-      S.phase = last; applyState(); renderSide();
+      if (S.phase == null || !was) { const st = phaseStats(); let last = 0; st.forEach((s, i) => { if (s.n) last = i; }); S.phase = last; }
+      applyState(); renderSide();
+    } else if (was) {
+      if (playT) { clearInterval(playT); playT = null; }
+      $('side').classList.add('hide'); applyState();
     }
-    try { history.replaceState(null, '', '?m=' + m); } catch { } // 部分主機（如 claude.ai）不允許改網址
+    setUrl(m);
   });
 }
-$('start').querySelectorAll('.big').forEach(b => b.onclick = () => startMode(b.dataset.mode));
-if (QM === 'check' || QM === 'progress' || QM === 'ar') startMode(QM);
+function setUrl(m) { try { history.replaceState(null, '', '?m=' + m); } catch { } } // 部分主機（如 claude.ai）不允許改網址
+
+// 切換模式選單：btn = 按下的按鈕，cur = 目前模式，before = 切換前要做的事（如關相機）
+async function openModes(btn, cur, before) {
+  const M = $('modes'); if (!M.classList.contains('hide')) { M.classList.add('hide'); return; }
+  const L = [['check', '模型', '3D 模型、測量、剖面、施工進度、GPS 定位', 'blue']];
+  if (await dwgIdx) L.push(['dwg', '圖說', '發包圖說', 'teal']);
+  if (AR_ON) L.push(['ar', '現場 AR', '手機鏡頭疊合未來完成的模型', 'green']);
+  M.innerHTML = L.map(([m, n, d, c]) => `<button class="big ${c}" data-m="${m}" ${m === cur ? 'disabled' : ''}><b>${t(n)}${m === cur ? `（${t('目前')}）` : ''}</b><small>${t(d)}</small></button>`).join('');
+  if (cur === 'ar') $('ar').append(M); // WebXR 只顯示 #ar 裡面的東西
+  M.classList.remove('hide');
+  const r = btn.getBoundingClientRect(), w = M.offsetWidth;
+  M.style.left = Math.max(8, Math.min(innerWidth - w - 8, r.left)) + 'px'; M.style.top = r.bottom + 8 + 'px';
+  M.querySelectorAll('button').forEach(b => b.onclick = () => { M.classList.add('hide'); before?.(); startMode(b.dataset.m); });
+}
+addEventListener('pointerdown', e => { if (!e.target.closest('#modes,[data-tool=mode],.modebtn')) $('modes').classList.add('hide'); }, true);
+
+$('start').querySelectorAll('.big[data-mode]').forEach(b => b.onclick = () => startMode(b.dataset.mode));
+if (['check', 'progress', 'ar', 'dwg'].includes(QM)) startMode(QM);
 
 // ---------------- 切換語言：重畫所有已開啟的畫面 ----------------
 window.onLangChange = () => {
@@ -1009,7 +1081,9 @@ window.onLangChange = () => {
   if (S.cats.length) { schemeOptions(); renderLegend(); }
   if (!$('panel').classList.contains('hide') && S.tool !== 'select') openPanel(S.tool);
   if (!$('side').classList.contains('hide')) renderSide();
+  $('modes').classList.add('hide');
   if (S.sel) select(S.sel);
+  DWG?.redraw();
   hudPoint(null);
 };
 
@@ -1018,7 +1092,7 @@ const clock = new THREE.Clock(); const tmp = new THREE.Vector3();
 function placeLbl(el, p) {
   tmp.copy(p).project(camera);
   if (tmp.z > 1 || tmp.z < -1) { el.style.display = 'none'; return; }
-  el.style.display = ''; el.style.left = ((tmp.x + 1) / 2 * innerWidth) + 'px'; el.style.top = ((1 - tmp.y) / 2 * innerHeight) + 'px';
+  el.style.display = ''; el.style.left = ((tmp.x + 1) / 2 * VP.w) + 'px'; el.style.top = ((1 - tmp.y) / 2 * innerHeight) + 'px';
 }
 renderer.setAnimationLoop((time, xrFrame) => {
   const dt = Math.min(clock.getDelta(), 0.1), now = performance.now();
@@ -1035,7 +1109,7 @@ renderer.setAnimationLoop((time, xrFrame) => {
   if (hoverXY && now - hoverT > 90 && MAN && S.cats.length) { hoverT = now; const ms = S.tool === 'measure', h = ms ? snapPick(...hoverXY) : pickAt(...hoverXY); if (ms) showSnap(h); hudPoint(h?.point); hoverXY = null; }
   if (snapAt) { if (snapHideT && now > snapHideT) showSnap(null); else placeLbl(snapEl, snapAt); }
   for (const m of S.measures) placeLbl(m.lbl, tmp.copy(m.a).add(m.b).multiplyScalar(0.5).clone());
-  if (gpsMark.visible && gpsLbl._p) placeLbl(gpsLbl, gpsLbl._p);
+  if (gpsMark.visible && gpsLbl._p) placeLbl(gpsLbl, gpsLbl._p); SITE?.frameLbl(placeLbl);
   if (gpsMark.visible) { const s = Math.max(camera.position.distanceTo(gpsMark.position) / 120, 0.5); gpsMark.children[0].scale.setScalar(s); gpsMark.children[0].position.y = 2 * s; }
   renderer.render(scene, camera);
 });

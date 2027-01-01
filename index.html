@@ -20,11 +20,14 @@
 
 <!-- 工具列 -->
 <nav id="toolbar">
+  <button data-tool="mode"><svg viewBox="0 0 24 24"><path d="M4 8h15l-4-4M20 16H5l4 4"/></svg><span data-i18n>模式</span></button>
   <button data-tool="walk"><svg viewBox="0 0 24 24"><circle cx="13" cy="4" r="2"/><path d="M10 22l2-7 3 3v6M8 12l3-4 4 1 3 4M11 8l-1 6"/></svg><span data-i18n>漫遊</span></button>
   <button data-tool="locate"><svg viewBox="0 0 24 24"><path d="M12 22s7-7.5 7-13a7 7 0 0 0-14 0c0 5.5 7 13 7 13z"/><circle cx="12" cy="9" r="2.5"/></svg><span data-i18n>位置</span></button>
   <button data-tool="select" class="on"><svg viewBox="0 0 24 24"><path d="M5 3l14 8-6 2-2 6z"/></svg><span data-i18n>選取</span></button>
   <button data-tool="measure"><svg viewBox="0 0 24 24"><path d="M3 17L17 3l4 4L7 21z"/><path d="M7 13l2 2M10 10l2 2M13 7l2 2"/></svg><span data-i18n>測量</span></button>
   <button data-tool="section"><svg viewBox="0 0 24 24"><path d="M12 2l9 5v10l-9 5-9-5V7z"/><path d="M3 12h18" stroke-dasharray="2 2"/></svg><span data-i18n>剖面</span></button>
+  <button data-tool="progress"><svg viewBox="0 0 24 24"><path d="M4 21V13h4v8M10 21V8h4v13M16 21V3h4v18"/></svg><span data-i18n>進度</span></button>
+  <button data-tool="dwg" class="hide"><svg viewBox="0 0 24 24"><path d="M6 2h9l4 4v16H6z"/><path d="M15 2v4h4M9 11h7M9 14h7M9 17h4"/></svg><span data-i18n>圖說</span></button>
   <button data-tool="more"><svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/></svg><span data-i18n>更多</span></button>
 </nav>
 
@@ -74,14 +77,21 @@
 <!-- 現場 AR（ar.js） -->
 <div id="ar" class="hide"></div>
 
+<!-- 模式選單（模型／圖說／現場 AR） -->
+<div id="modes" class="hide"></div>
+
+<!-- 圖說（drawings.js） -->
+<section id="dwg" class="hide"></section>
+<button id="dwgback" class="hide"></button>
+
 <!-- 開頭選擇 -->
 <div id="start">
   <div class="box">
     <div class="langs"><button data-lang="zh">中文</button><button data-lang="id">Bahasa Indonesia</button><button data-lang="vi">Tiếng Việt</button></div>
     <h1 data-i18n>新北市105市道改善蜿蜒路段<br>新闢道路工程 3D 模型</h1>
     <p data-i18n>請選擇要檢視的內容</p>
-    <button class="big blue" data-mode="check"><b data-i18n>模型檢核</b><small data-i18n>完整模型、測量、剖面、GPS 定位</small></button>
-    <button class="big orange" data-mode="progress"><b data-i18n>進度檢核</b><small data-i18n>依 Revit 施工階段檢視工序與數量</small></button>
+    <button class="big blue" data-mode="check"><b data-i18n>模型</b><small data-i18n>3D 模型、測量、剖面、施工進度、GPS 定位</small></button>
+    <button class="big teal hide" data-mode="dwg" id="startdwg"><b data-i18n>圖說</b><small data-i18n>發包圖說，不用等模型載入</small></button>
     <button class="big green" data-mode="ar"><b data-i18n>現場 AR</b><small data-i18n>手機鏡頭疊合未來完成的模型（站在測量樁上校正）</small></button>
     <div id="loadbar"><i></i></div>
     <p id="loadtxt">載入模型中…</p>

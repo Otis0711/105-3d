@@ -15,6 +15,7 @@ self.addEventListener('fetch', e => {
   if (req.method !== 'GET') return;
   const u = new URL(req.url);
   if (u.origin !== location.origin) return;
+  if (/\/drawings\/pdf\/|\.dwg$/i.test(decodeURI(u.pathname))) return; // 下載用的 PDF、CAD 不佔手機空間
   if (isData(u) && u.searchParams.has('v')) {
     // 模型資料：同版本直接用存檔
     e.respondWith(caches.open(CACHE).then(async c => {
@@ -44,7 +45,7 @@ self.addEventListener('message', e => {
   e.waitUntil((async () => {
     const c = await caches.open(CACHE);
     // 刪掉舊版模型資料
-    for (const k of await c.keys()) { const u = new URL(k.url); if (isData(u) && u.searchParams.get('v') !== m.v) await c.delete(k); }
+    for (const k of await c.keys()) { const u = new URL(k.url); if (isData(u) && u.searchParams.has('v') && u.searchParams.get('v') !== m.v) await c.delete(k); }
     let ok = 0, fail = 0;
     for (const url of m.urls) {
       try {

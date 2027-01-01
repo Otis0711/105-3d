@@ -191,7 +191,7 @@ async function startXR() {
   r.xr.enabled = true;
   r.xr.setReferenceSpaceType('local');
   // 點在按鈕、資訊視窗上時不要當成點選模型
-  if (!A.bxs) { A.bxs = true; C.$('ar').addEventListener('beforexrselect', e => { if (e.target.closest && e.target.closest('#arbar,#arpanel,#info')) e.preventDefault(); }); }
+  if (!A.bxs) { A.bxs = true; C.$('ar').addEventListener('beforexrselect', e => { if (e.target.closest && e.target.closest('#arbar,#arpanel,#info,#modes')) e.preventDefault(); }); }
   const session = await navigator.xr.requestSession('immersive-ar', { requiredFeatures: ['local'], optionalFeatures: ['dom-overlay', 'hit-test'], domOverlay: { root: C.$('ar') } });
   await r.xr.setSession(session);
   A.base = r.xr.getReferenceSpace();
@@ -549,7 +549,7 @@ const nudTxt = () => A.nud === 0 ? '0.0°' : (A.nud > 0 ? '◀ ' : '▶ ') + fmt
 const dhTxt = () => (A.dh > 0 ? '+' : '') + fmt(A.dh) + ' m';
 function renderUI() {
   const $ = C.$, el = $('ar'); const P = pt(A.st);
-  const head = `<div id="arbar"><b>📷 ${t('現場 AR')}</b>${modeText()}<button class="btn sm" id="arexit">${t('離開')}</button></div>`;
+  const head = `<div id="arbar"><b>📷 ${t('現場 AR')}</b>${modeText()}<button class="btn sm modebtn" id="arexit">⇄ ${t('模式')}</button></div>`;
   let body = '';
   if (A.step === 'setup') {
     const seg = `<div class="seg"><button data-m="stake" class="${A.method === 'stake' ? 'on' : ''}">${t('對準兩根樁')}</button>${A.xrOK ? `<button data-m="walk" class="${A.method === 'walk' ? 'on' : ''}">${t('走到兩根樁')}</button>` : ''}<button data-m="qr" class="${A.method === 'qr' ? 'on' : ''}">${t('掃描 QR 標記')}</button></div>`;
@@ -639,11 +639,10 @@ function renderUI() {
   }
   $('arui').innerHTML = head + body; el.classList.remove('hide');
 
-  $('arexit').onclick = () => {
+  $('arexit').onclick = () => C.openModes($('arexit'), 'ar', () => { // 換模式前先關相機
     if (A.session) A.session.end().catch(() => { });
     A.stream?.getTracks().forEach(tr => tr.stop());
-    location.href = '?m=check';
-  };
+  });
   const setSt = (st, tg) => {
     A.st = st; A.tg = tg && tg !== st ? tg : bestTarget(st);
     LS.set('st', A.st); LS.set('tg', A.tg); applyMarks(); if (!isQR()) findInside();

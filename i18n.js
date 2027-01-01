@@ -151,6 +151,10 @@
     },
   };
 
+  // 模式選擇
+  Object.assign(D.id, { '模式': 'Mode', '模型': 'Model', '圖說': 'Gambar', '進度': 'Progres', '目前': 'sekarang', '發包圖說': 'Gambar kontrak', '3D 模型、測量、剖面、施工進度、GPS 定位': 'Model 3D, ukur, potongan, progres, posisi GPS', '手機鏡頭疊合未來完成的模型': 'Lihat model jadi lewat kamera HP' });
+  Object.assign(D.vi, { '模式': 'Chế độ', '模型': 'Mô hình', '圖說': 'Bản vẽ', '進度': 'Tiến độ', '目前': 'hiện tại', '發包圖說': 'Bản vẽ thầu', '3D 模型、測量、剖面、施工進度、GPS 定位': 'Mô hình 3D, đo, mặt cắt, tiến độ, định vị GPS', '手機鏡頭疊合未來完成的模型': 'Xem mô hình hoàn thành qua camera' });
+
   // 現場 AR（ar.js）
   Object.assign(D.id, {
     'AR 載入失敗：{msg}': 'Gagal memuat AR: {msg}',
@@ -328,6 +332,7 @@
   };
   window.tp = s => lang === 'zh' ? s : (P[lang][s] ?? s);
   window.getLang = () => lang;
+  window.i18nAdd = o => { for (const k in o) Object.assign(D[k], o[k]); applyStatic(); }; // 其他程式檔（如 drawings.js）自帶的翻譯
 
   function applyStatic() {
     document.documentElement.lang = { zh: 'zh-Hant', id: 'id', vi: 'vi' }[lang];
