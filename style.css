@@ -328,3 +328,9 @@ body.dwside #toast{left:calc(50% + var(--L) / 2)}
 #dwg .dz button svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;vertical-align:middle}#dwg .dz button.on{background:#2563eb;color:#fff}
 @media(min-width:900px){#info.wide{width:440px}}
 .rb td:nth-child(3){white-space:nowrap}
+/* 平板與較窄的視窗：工具列和顏色選單放不進同一排，顏色選單移到第二排，左側面板跟著往下 */
+@media(min-width:701px) and (max-width:1400px){
+  body:not(.dwside) #scheme{top:84px}
+  body:not(.dwside) #side{top:138px}
+  body:not(.dwside) #info{top:138px;max-height:calc(100% - 194px)}
+}
