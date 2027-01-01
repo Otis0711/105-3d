@@ -86,7 +86,7 @@ body.progress #info{left:354px}
 .row{display:flex;gap:6px;align-items:center;margin:6px 0;flex-wrap:wrap}
 .btn{background:var(--panel2);border:1px solid var(--line);border-radius:7px;padding:5px 10px;font-size:13px}
 .btn:hover{border-color:var(--acc)}
-.btn.pri{background:var(--acc);border-color:var(--acc);color:#fff}
+.btn.pri{background:var(--acc);border-color:var(--acc);color:#fff}.win a.btn.pri{color:#fff!important;text-decoration:none}
 .btn.sm{padding:3px 8px;font-size:12px}
 input[type=text],input[type=number],select{background:#1a202b;border:1px solid var(--line);border-radius:6px;color:var(--tx);padding:5px 7px;font:inherit;font-size:13px}
 input[type=range]{width:100%;accent-color:var(--acc)}

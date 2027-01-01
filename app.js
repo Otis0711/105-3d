@@ -759,7 +759,15 @@ function placeMarker(E, N, acc, text) {
   gpsLbl.classList.remove('hide'); gpsLbl.textContent = text; gpsLbl._p = p.clone().add(new THREE.Vector3(0, 4.5, 0));
   return p;
 }
-function goTo(p) { const off = camera.position.clone().sub(controls.target); const d = Math.min(Math.max(off.length(), 60), 400); flyTo(p.clone(), p.clone().add(off.normalize().multiplyScalar(d))); }
+function goTo(p, dist) {
+  const off = camera.position.clone().sub(controls.target), d = dist || Math.min(Math.max(off.length(), 60), 400); off.normalize();
+  const tgt = p.clone(), P = $('panel').getBoundingClientRect();
+  if (innerWidth <= 700 && P.height) { // 手機：下半部被視窗蓋住，把目標移到視窗上方看得到的地方
+    const up = new THREE.Vector3().crossVectors(new THREE.Vector3(0, 1, 0), off).normalize(); up.crossVectors(off, up).normalize();
+    tgt.addScaledVector(up, -(innerHeight / 2 - (130 + P.top) / 2) * 2 * d * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) / innerHeight);
+  }
+  flyTo(tgt, tgt.clone().addScaledVector(off, d));
+}
 function startGPS() {
   if (!navigator.geolocation) { toast(t('此瀏覽器不支援定位')); return; }
   if (!isSecureContext) { toast(t('GPS 需在 https 或 localhost 下才能使用')); return; }
@@ -767,10 +775,12 @@ function startGPS() {
   let first = true;
   S.gps = navigator.geolocation.watchPosition(pos => {
     const { latitude: la, longitude: lo, accuracy } = pos.coords; const [E, N] = TM2.fwd(la, lo);
-    const p = placeMarker(E, N, accuracy, t('我的位置 ±{n} m', { n: Math.round(accuracy) }));
-    S.lastGps = { la, lo, E, N, accuracy };
-    if (first) { first = false; goTo(p); const inside = p.x > S.bbox.min.x - 500 && p.x < S.bbox.max.x + 500 && p.z > S.bbox.min.z - 500 && p.z < S.bbox.max.z + 500; if (!inside) toast(t('目前位置不在模型範圍附近'), 4000); }
-    if (S.tool === 'locate' && !$('panel').contains(document.activeElement)) openPanel('locate'); // 正在打字時不要重畫
+    const p = placeMarker(E, N, accuracy, t('我的位置 ±{n} m', { n: Math.round(accuracy) })), B = S.bbox;
+    const far = Math.hypot(Math.max(B.min.x - p.x, 0, p.x - B.max.x), Math.max(B.min.z - p.z, 0, p.z - B.max.z)), out = far > 500; // 離模型多遠（公尺）
+    if (out) { gpsMark.visible = false; gpsLbl.classList.add('hide'); } // 人不在工地：留在模型畫面，不要飛走
+    S.lastGps = { la, lo, E, N, accuracy, far: out ? far : 0 };
+    if (S.tool === 'locate' && !($('panel').contains(document.activeElement) && /INPUT|SELECT/.test(document.activeElement.tagName))) openPanel('locate'); // 正在打字時不要重畫
+    if (first && !out) { first = false; goTo(p, groundY(p.x, p.z) == null ? 1200 : 0); } // 在地形外面就拉遠一點，才看得到模型
   }, err => { toast(t('定位失敗：') + err.message, 4000); S.gps = null; }, { enableHighAccuracy: true, maximumAge: 2000, timeout: 20000 });
   openPanel('locate');
 }
@@ -844,8 +854,9 @@ function openPanel(tool) {
   if (tool === 'locate') {
     const g = S.lastGps, k = S.lastPick;
     h = head(t('位置')) + `<div class="body">
-      <div class="row"><button class="btn ${S.gps ? '' : 'pri'}" id="gps">${S.gps ? t('停止 GPS 定位') : t('開啟 GPS 定位')}</button>${g ? `<button class="btn" id="gme">${t('前往我的位置')}</button>` : ''}</div>
-      ${g ? `<table class="kv"><tr><td>${t('經緯度')}</td><td>${g.la.toFixed(7)}, ${g.lo.toFixed(7)}</td></tr><tr><td>TWD97</td><td>E ${fmt(g.E, 2)}<br>N ${fmt(g.N, 2)}</td></tr>${SITE?.posRows(g.E, g.N) || ''}<tr><td>${t('精度')}</td><td>±${Math.round(g.accuracy)} m</td></tr></table>` : `<p class="mut">${t('手機在工地現場開啟後，紅色標記會顯示你在模型中的位置。')}</p>`}
+      ${EMBED ? `<p>${t('這個網頁放在 Claude 裡，Claude 不開放手機定位。要看自己在模型的哪裡，請用公開網站：')}</p><div class="row"><a class="btn pri" href="https://otis0711.github.io/105-3d/" target="_blank" rel="noopener">${t('開公開網站定位')}</a></div><p class="mut" style="user-select:text;-webkit-user-select:text">otis0711.github.io/105-3d<br>${t('請用 Safari 或 Chrome 開，問到位置時按「允許」。公開網站沒有圖說。')}</p>` : `<div class="row"><button class="btn ${S.gps ? '' : 'pri'}" id="gps">${S.gps ? t('停止 GPS 定位') : t('開啟 GPS 定位')}</button>${g && !g.far && gpsMark.visible ? `<button class="btn" id="gme">${t('前往我的位置')}</button>` : ''}</div>`}
+      ${g?.far ? `<p style="color:#fbbf24">${t('你離模型範圍約 {n} 公里，所以模型上不會顯示標記。到工地再開就會出現。', { n: (g.far / 1000).toFixed(1) })}</p>` : g?.accuracy > 200 ? `<p style="color:#fbbf24">${t('定位很不準（±{n} m）。請到手機設定，把瀏覽器的「精確位置」打開，並到空曠處再試。', { n: Math.round(g.accuracy) })}</p>` : ''}
+      ${g ? `<table class="kv"><tr><td>${t('經緯度')}</td><td>${g.la.toFixed(7)}, ${g.lo.toFixed(7)}</td></tr><tr><td>TWD97</td><td>E ${fmt(g.E, 2)}<br>N ${fmt(g.N, 2)}</td></tr>${SITE?.posRows(g.E, g.N) || ''}<tr><td>${t('精度')}</td><td>±${Math.round(g.accuracy)} m</td></tr></table>` : EMBED ? '' : `<p class="mut">${t('手機在工地現場開啟後，紅色標記會顯示你在模型中的位置。')}</p>`}
       ${AR_ON ? `<div class="row"><button class="btn" id="goar">${t('📷 現場 AR（鏡頭疊合模型）')}</button></div>` : ''}
       ${SITE?.staBox() || ''}
       <h3>${t('點選模型查座標')}</h3>
@@ -855,9 +866,9 @@ function openPanel(tool) {
       <div class="row"><input type="text" id="cin" placeholder="${t('例：288900, 2778150')}" style="flex:1"><button class="btn" id="cgo">${t('前往')}</button></div>
       <p class="mut">${t('座標系統：TWD97 TM2（取自 Revit 共用座標），高程單位公尺。')}</p></div>`;
     after = () => {
-      $('gps').onclick = startGPS; SITE?.bindLocate(P);
+      if ($('gps')) $('gps').onclick = startGPS; SITE?.bindLocate(P);
       if ($('goar')) $('goar').onclick = () => startMode('ar');
-      if (g) $('gme').onclick = () => goTo(gpsMark.position);
+      if ($('gme')) $('gme').onclick = () => goTo(gpsMark.position);
       $('cgo').onclick = () => {
         const v = $('cin').value.split(/[,\s]+/).map(Number).filter(x => !isNaN(x));
         if (v.length < 2) { toast(t('請輸入兩個數字')); return; }
@@ -1066,7 +1077,7 @@ function setUrl(m) { try { history.replaceState(null, '', '?m=' + m); } catch { 
 // 切換模式選單：btn = 按下的按鈕，cur = 目前模式，before = 切換前要做的事（如關相機）
 async function openModes(btn, cur, before) {
   const M = $('modes'); if (!M.classList.contains('hide')) { M.classList.add('hide'); return; }
-  const L = [['check', '模型', '3D 模型、測量、剖面、施工進度、GPS 定位', 'blue']];
+  const L = [['check', '模型', EMBED ? '3D 模型、測量、剖面、施工進度' : '3D 模型、測量、剖面、施工進度、GPS 定位', 'blue']];
   if (await dwgIdx) L.push(['dwg', '圖說', '發包圖說', 'teal']);
   if (AR_ON) L.push(['ar', '現場 AR', '手機鏡頭疊合未來完成的模型', 'green']);
   M.innerHTML = L.map(([m, n, d, c]) => `<button class="big ${c}" data-m="${m}" ${m === cur ? 'disabled' : ''}><b>${t(n)}${m === cur ? `（${t('目前')}）` : ''}</b><small>${t(d)}</small></button>`).join('');

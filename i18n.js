@@ -45,7 +45,7 @@
       // 位置
       '此瀏覽器不支援定位': 'Browser ini tidak mendukung lokasi', 'GPS 需在 https 或 localhost 下才能使用': 'GPS hanya bisa dipakai di https atau localhost',
       '我的位置 ±{n} m': 'Posisi saya ±{n} m', '目前位置不在模型範圍附近': 'Posisi Anda tidak berada di dekat area model', '定位失敗：': 'Gagal menentukan lokasi: ',
-      '停止 GPS 定位': 'Hentikan GPS', '開啟 GPS 定位': 'Nyalakan GPS', '前往我的位置': 'Ke posisi saya', '經緯度': 'Lintang, bujur', '精度': 'Akurasi',
+      '這個網頁放在 Claude 裡，Claude 不開放手機定位。要看自己在模型的哪裡，請用公開網站：': 'Halaman ini dibuka di dalam Claude, dan Claude tidak mengizinkan lokasi HP. Untuk melihat posisi Anda di model, gunakan situs publik:', '開公開網站定位': 'Buka situs publik', '請用 Safari 或 Chrome 開，問到位置時按「允許」。公開網站沒有圖說。': 'Buka dengan Safari atau Chrome, lalu pilih "Izinkan" saat diminta lokasi. Situs publik tidak memuat gambar kerja.', '3D 模型、測量、剖面、施工進度': 'Model 3D, ukur, potongan, progres', '你離模型範圍約 {n} 公里，所以模型上不會顯示標記。到工地再開就會出現。': 'Anda sekitar {n} km dari area model, jadi penanda tidak ditampilkan. Penanda muncul saat Anda di lokasi proyek.', '定位很不準（±{n} m）。請到手機設定，把瀏覽器的「精確位置」打開，並到空曠處再試。': 'Lokasi sangat tidak akurat (±{n} m). Aktifkan "Lokasi Akurat" untuk browser di pengaturan HP, lalu coba lagi di tempat terbuka.', '停止 GPS 定位': 'Hentikan GPS', '開啟 GPS 定位': 'Nyalakan GPS', '前往我的位置': 'Ke posisi saya', '經緯度': 'Lintang, bujur', '精度': 'Akurasi',
       '手機在工地現場開啟後，紅色標記會顯示你在模型中的位置。': 'Buka di HP saat di lokasi proyek, tanda merah menunjukkan posisi Anda di model.',
       '點選模型查座標': 'Klik model untuk melihat koordinat', '高程': 'Elevasi',
       '開啟此面板時，點模型任一處即顯示該點座標。': 'Saat panel ini terbuka, klik di mana saja pada model untuk melihat koordinatnya.',
@@ -117,7 +117,7 @@
       '提示：選取構件後按「剖切此處」，可快速以該構件為中心剖切。': 'Mẹo: chọn cấu kiện rồi nhấn "Cắt tại đây" để cắt quanh cấu kiện đó.',
       '此瀏覽器不支援定位': 'Trình duyệt không hỗ trợ định vị', 'GPS 需在 https 或 localhost 下才能使用': 'GPS chỉ dùng được trên https hoặc localhost',
       '我的位置 ±{n} m': 'Vị trí của tôi ±{n} m', '目前位置不在模型範圍附近': 'Vị trí hiện tại không gần khu vực mô hình', '定位失敗：': 'Định vị thất bại: ',
-      '停止 GPS 定位': 'Dừng GPS', '開啟 GPS 定位': 'Bật định vị GPS', '前往我的位置': 'Đến vị trí của tôi', '經緯度': 'Vĩ độ, kinh độ', '精度': 'Độ chính xác',
+      '這個網頁放在 Claude 裡，Claude 不開放手機定位。要看自己在模型的哪裡，請用公開網站：': 'Trang này mở trong Claude và Claude không cho phép định vị điện thoại. Để xem vị trí của bạn trên mô hình, hãy dùng trang công khai:', '開公開網站定位': 'Mở trang công khai', '請用 Safari 或 Chrome 開，問到位置時按「允許」。公開網站沒有圖說。': 'Mở bằng Safari hoặc Chrome, chọn "Cho phép" khi được hỏi vị trí. Trang công khai không có bản vẽ.', '3D 模型、測量、剖面、施工進度': 'Mô hình 3D, đo, mặt cắt, tiến độ', '你離模型範圍約 {n} 公里，所以模型上不會顯示標記。到工地再開就會出現。': 'Bạn cách khu vực mô hình khoảng {n} km nên không hiện dấu vị trí. Dấu sẽ hiện khi bạn ở công trường.', '定位很不準（±{n} m）。請到手機設定，把瀏覽器的「精確位置」打開，並到空曠處再試。': 'Định vị rất kém chính xác (±{n} m). Hãy bật "Vị trí chính xác" cho trình duyệt trong cài đặt điện thoại rồi thử lại ở nơi thoáng.', '停止 GPS 定位': 'Dừng GPS', '開啟 GPS 定位': 'Bật định vị GPS', '前往我的位置': 'Đến vị trí của tôi', '經緯度': 'Vĩ độ, kinh độ', '精度': 'Độ chính xác',
       '手機在工地現場開啟後，紅色標記會顯示你在模型中的位置。': 'Mở trên điện thoại tại công trường, dấu đỏ sẽ cho thấy vị trí của bạn trong mô hình.',
       '點選模型查座標': 'Nhấn vào mô hình để xem tọa độ', '高程': 'Cao độ',
       '開啟此面板時，點模型任一處即顯示該點座標。': 'Khi bảng này mở, nhấn vào bất kỳ đâu trên mô hình để xem tọa độ.',
