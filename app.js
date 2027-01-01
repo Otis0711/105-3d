@@ -41,7 +41,7 @@ const TM2 = (() => {
 
 // ---------------- 場景 ----------------
 const canvas = $('c');
-const EMBED = window.self !== window.top; // 嵌在其他網頁裡（如 claude.ai）：瀏覽器不允許下載檔案、也不給相機
+const EMBED = window.self !== window.top || !!window.W3D_EMBED; // 嵌在其他網頁裡（如 claude.ai）：瀏覽器不允許下載檔案、也不給相機
 // ★ 現場 AR 開關：自動判斷。相機只能在 https（或 localhost）使用，嵌在其他網頁裡也不行；
 //   要強制關閉 AR，把下一行改成 const AR_ON = false;
 const AR_ON = window.isSecureContext && !EMBED;
@@ -125,7 +125,7 @@ async function load() {
   if (MO) await MO.ready;
   await Promise.all(CATS.map(async (cm, ci) => {
     // 幾何檔副檔名：預設 .bin；放在只接受特定檔案類型的主機（如 claude.ai）時改名（manifest.binExt）
-    const BX = MO ? 'm.bin' : MAN.binExt || 'bin';
+    const BX = MAN.binExt || (MO ? 'm.bin' : 'bin');
     // 大檔可分段放置（cm.parts：data/<key>.0.bin、.1.bin…，給有單檔大小限制的主機用），讀進來再接回一個檔
     const binP = cm.parts > 1
       ? Promise.all(Array.from({ length: cm.parts }, (_, i) => fetchBuf(`data/${cm.key}.${i}.${BX}${V}`))).then(bs => {
@@ -357,7 +357,14 @@ function setXray(on, zoom = true) {
   S.xray = on; applyState();
   if (zoom) { const b = new THREE.Box3(); S.cats.forEach(c => { if (isRB(c)) b.union(c.geom.boundingBox); }); if (on && !b.isEmpty()) frame(b); else fitAll(); }
 }
+// 有隱藏的構件時，畫面上出現「已隱藏 n 個｜復原｜全部顯示」。復原一次叫回最後隱藏的一個；只管「隱藏」，不動隔離
+function hidBar() {
+  const b = $('hidbar'), n = S.hidden.size; b.classList.toggle('hide', !n); if (!n) return;
+  b.innerHTML = `<span>${t('已隱藏 {n} 個', { n })}</span><button class="btn sm pri" data-h="undo">${t('復原')}</button>${n > 1 ? `<button class="btn sm" data-h="all">${t('全部顯示')}</button>` : ''}`;
+  b.onclick = e => { const h = e.target.dataset.h; if (!h) return; if (h === 'all') S.hidden.clear(); else S.hidden.delete([...S.hidden].pop()); applyState(); };
+}
 function applyState() {
+  hidBar();
   for (const cat of S.cats) {
     const col = cat.ca.array, { n, v0, v1, base, phi, pdi, vis } = cat;
     for (let k = 0; k < n; k++) {
@@ -998,7 +1005,7 @@ const dwgReady = QM === 'ar' ? Promise.resolve(null) : dwgIdx.then(async idx => 
   if (!idx) return null;
   const mod = await import('./drawings.js?v=' + Date.now());
   $('startdwg').classList.remove('hide');
-  return DWG = mod.initDrawings(idx, { THREE, S, fromEN, elBox, frame, select, setViewportX, startMode, openModes, loaded, setToolBtn, toast, exitWalk, isRB });
+  return DWG = mod.initDrawings(idx, { THREE, S, EMBED, fromEN, elBox, frame, select, setViewportX, startMode, openModes, loaded, setToolBtn, toast, exitWalk, isRB });
 }).catch(e => { console.warn('圖說未載入', e); return null; });
 
 // ---------------- 現場工具（放樣座標、澆置方量、鋼筋表、里程；site.js） ----------------
@@ -1076,6 +1083,7 @@ if (['check', 'progress', 'ar', 'dwg'].includes(QM)) startMode(QM);
 
 // ---------------- 切換語言：重畫所有已開啟的畫面 ----------------
 window.onLangChange = () => {
+  hidBar();
   if (MAN && !MAN.busy) showVersion();
   if (S.loadedN) $('loadtxt').textContent = t('載入完成：{n} 個構件', { n: S.loadedN.toLocaleString() });
   if (S.cats.length) { schemeOptions(); renderLegend(); }

@@ -334,3 +334,8 @@ body.dwside #toast{left:calc(50% + var(--L) / 2)}
   body:not(.dwside) #side{top:138px}
   body:not(.dwside) #info{top:138px;max-height:calc(100% - 194px)}
 }
+/* 隱藏構件後的「復原」列 */
+#hidbar{position:fixed;right:12px;bottom:60px;display:flex;align-items:center;gap:8px;background:#000d;padding:6px 8px 6px 12px;border-radius:10px;z-index:8;font-size:13px;white-space:nowrap}
+#hidbar.hide{display:none}
+#hidbar button{min-height:36px}
+@media(max-width:700px){#hidbar{right:auto;bottom:auto;left:66px;top:122px;max-width:calc(100% - 122px);padding:5px 6px 5px 10px;gap:6px;font-size:12px}#hidbar:lang(id),#hidbar:lang(vi),#hidbar:lang(id) button{white-space:normal;line-height:1.2}#hidbar button{padding:4px 8px}}
